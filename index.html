@@ -86,10 +86,11 @@ footer{margin-top:28px;color:var(--mute);font-size:14.5px}footer a{color:var(--b
 <p class="mute">Yahan sirf woh users hain jinhon ne app mein login kiya. Baghair login khelne wale is ginti mein nahi aate.</p>
 <div class="two"><div class="box"><h2>Naye users, pichhle 30 din</h2><div class="bars" id="bars" role="img"></div><div class="ax"><span id="ax0"></span><span id="ax1"></span></div></div>
 <div class="box"><h2>Kaunsi game zyada kheli ja rahi hai</h2><div id="games"></div><p class="mute">Mukammal kiye gaye levels</p></div></div>
-<div class="tabs" role="tablist"><button role="tab" id="tU" aria-selected="true" aria-controls="pU">Users</button><button role="tab" id="tF" aria-selected="false" aria-controls="pF">Feedback</button></div>
+<div class="tabs" role="tablist"><button role="tab" id="tU" aria-selected="true" aria-controls="pU">Users</button><button role="tab" id="tF" aria-selected="false" aria-controls="pF">Feedback</button><button role="tab" id="tR" aria-selected="false" aria-controls="pR">Shikayatein</button></div>
 <div class="box" id="pU" role="tabpanel" aria-labelledby="tU"><div class="tools"><input id="find" type="search" placeholder="Naam ya email dhoondein" aria-label="Naam ya email dhoondein"><button id="csv" class="q">Excel file</button></div>
 <div class="wrap"><table><thead><tr><th>Naam</th><th>Email</th><th>Login</th><th>Account bana</th><th>Aakhri dafa</th><th class="n">Score</th><th class="n">Levels</th><th>Version</th></tr></thead><tbody id="rows"></tbody></table></div><p class="mute" id="count"></p></div>
 <div class="box" id="pF" role="tabpanel" aria-labelledby="tF" hidden></div>
+<div class="box" id="pR" role="tabpanel" aria-labelledby="tR" hidden></div>
 </section>
 <footer><a href="privacy.html">Privacy Policy</a> &middot; <a href="delete-account.html">Delete account</a></footer>
 </main>
@@ -172,9 +173,10 @@ async function load() {
     const n = async (...w) => (await F.getCountFromServer(F.query(P, ...w))).data().count;
     const [all, today, week, a1, a7, list, fb] = await Promise.all([n(), n(F.where('joined', '>=', mid)), n(F.where('joined', '>=', now - 7 * day)), n(F.where('seen', '>=', now - day)), n(F.where('seen', '>=', now - 7 * day)),
       F.getDocs(F.query(P, F.orderBy('joined', 'desc'), F.limit(500))), F.getDocs(F.query(F.collection(db, 'feedback'), F.orderBy('at', 'desc'), F.limit(100)))]);
+    const rp = await F.getDocs(F.query(F.collection(db, 'reports'), F.orderBy('at', 'desc'), F.limit(100)));
     users = list.docs.map((d) => d.data());
     $('cards').replaceChildren(...[[all, 'Kul users'], [today, 'Aaj naye'], [week, '7 din mein naye'], [a1, '24 ghante mein khele'], [a7, '7 din mein khele']].map(([v, t]) => { const b = el('div', undefined, 'box'); b.append(el('b', v.toLocaleString('en')), el('span', t)); return b; }));
-    chart(mid, day); games(); rows(); feedback(fb.docs.map((d) => d.data()));
+    chart(mid, day); games(); rows(); feedback(fb.docs.map((d) => d.data())); reports(rp.docs);
     $('reload').hidden = false; show('dash');
   } catch (e) { console.error(e); show(); note(why(e)); $('reload').hidden = false; }
 }
@@ -205,8 +207,20 @@ function csv() {
   const out = [['Name', 'Email', 'Login', 'Joined', 'Last seen', 'Score', ...LEVELS.map((l) => l[1]), 'Version'], ...picked().map((u) => [u.name, u.email, u.via, date(u.joined), date(u.seen), num(u.score), ...LEVELS.map(([k]) => num(u[k])), u.version])];
   const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'puzzle-mela-users.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const tab = (f) => { $('pU').hidden = f; $('pF').hidden = !f; $('tU').setAttribute('aria-selected', !f); $('tF').setAttribute('aria-selected', f); };
-$('tU').onclick = () => tab(false); $('tF').onclick = () => tab(true);
+function reports(docs) {
+  const box = $('pR'), n = {}; $('tR').textContent = 'Shikayatein' + (docs.length ? ` (${docs.length})` : '');
+  for (const d of docs) n[d.data().who] = (n[d.data().who] || 0) + 1;
+  const link = el('a', 'Ban ki list kholein'); link.href = CONSOLE + '/database/puzzle-mela-default-rtdb/data/~2Fbans'; link.target = '_blank'; link.rel = 'noopener';
+  const how = el('p', 'Kisi ko online khel se rokna ho: ID copy karein, phir ', 'mute'); how.append(link, '. bans ke sath + dabayein, Key mein ID, Value mein true, phir Add. Ijazat wapas dene ke liye wahi line mita dein.');
+  box.replaceChildren(how, ...(docs.length ? docs.map((doc) => { const f = doc.data(), d = el('div', undefined, 'fb');
+    d.append(el('span', f.why || 'Other', 'tag'), el('p', `${f.name || '-'} (kul shikayatein: ${n[f.who]})`), el('span', `${date(f.at)} · v${f.version || '-'} · ID: ${f.who}`, 'mute'));
+    const c = el('button', 'ID copy karein', 'q'), x = el('button', 'Dekh li, hata dein', 'q');
+    c.onclick = async () => { try { await navigator.clipboard.writeText(f.who); c.textContent = 'Copy ho gayi'; } catch { c.textContent = 'Khud select kar ke copy karein'; } };
+    x.onclick = async () => { try { await F.deleteDoc(doc.ref); d.remove(); } catch (e) { note(why(e)); } };
+    const r = el('div', undefined, 'tools'); r.append(c, x); d.append(r); return d; }) : [el('p', 'Abhi koi shikayat nahi.')]));
+}
+const tab = (k) => { for (const t of ['U', 'F', 'R']) { $('p' + t).hidden = t !== k; $('t' + t).setAttribute('aria-selected', t === k); } };
+$('tU').onclick = () => tab('U'); $('tF').onclick = () => tab('F'); $('tR').onclick = () => tab('R');
 $('find').oninput = rows; $('csv').onclick = csv;
 $('reload').onclick = () => auth.currentUser && enter(auth.currentUser);
 $('out').onclick = () => A.signOut(auth);
