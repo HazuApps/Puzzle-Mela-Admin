@@ -6,7 +6,7 @@
 <h2>What is deleted</h2><p>Your login, email, name, cloud backup, leaderboard entry and feedback. We keep none of it.</p>
 <h2>What stays</h2><p>Progress saved on your phone stays there until you reset it in Settings or uninstall the app.</p></main><script>
 // Business email yahan likhein (release se pehle LAZMI). Khali ho to page par app ka feedback likha aata hai.
-const CONTACT = '';
+const CONTACT = 'puzzlemela.help@gmail.com';
 for (const e of document.querySelectorAll('[data-contact]')) {
   if (CONTACT) { const a = document.createElement('a'); a.href = 'mailto:' + CONTACT; a.textContent = CONTACT; e.replaceChildren('Email us at ', a, '.'); }
 }

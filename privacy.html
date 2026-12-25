@@ -17,7 +17,7 @@
 <h2>Changes</h2><p>If this policy changes, we will update this page and its date.</p>
 <h2>Contact</h2><p><span data-contact>Use <b>Settings &gt; Send feedback</b> in the app.</span></p></main><script>
 // Business email yahan likhein (release se pehle LAZMI). Khali ho to page par app ka feedback likha aata hai.
-const CONTACT = '';
+const CONTACT = 'puzzlemela.help@gmail.com';
 for (const e of document.querySelectorAll('[data-contact]')) {
   if (CONTACT) { const a = document.createElement('a'); a.href = 'mailto:' + CONTACT; a.textContent = CONTACT; e.replaceChildren('Email us at ', a, '.'); }
 }
